@@ -26,14 +26,52 @@ cd smolder
 
 `--energy` connects the plan limit bars by setting Claude Code's status line. It backs up your settings first and never replaces a status line you already have. Leave it off if you only want token counts.
 
-**Already have a status line?** Add this near the top of your script, and use `$input` wherever it read stdin:
+To remove the app, run `./uninstall.sh`. Add `--all` to delete your saved history too.
+
+## Connect your Claude
+
+Token counts need no setup, no API key and no login. Smolder reads the logs Claude Code already keeps on your Mac, so every session and subagent counts by itself. Only the energy bars need connecting.
+
+### Let Claude do it
+
+Open Claude Code in any folder and paste this:
+
+```text
+Set up Smolder on this Mac: https://github.com/DivvSaxena/smolder
+1. Clone it and read install.sh before running anything.
+2. Run ./install.sh --energy
+3. If I already have a status line, keep it. Follow "Already have a status line?" in the README so both work, and show me the change first.
+4. Check that Smolder is running and tell me what you changed.
+```
+
+### Do it yourself
+
+`./install.sh --energy` does this for you. To do it by hand, add this to `~/.claude/settings.json`:
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "~/Applications/Smolder.app/Contents/MacOS/Smolder --statusline"
+  }
+}
+```
+
+Then send Claude Code any message in a terminal. The energy bars fill in within a minute, and your limits show at the bottom of Claude Code too.
+
+### Already have a status line?
+
+Add this near the top of your script, and use `$input` wherever it read stdin:
 
 ```sh
 input=$(cat)
 printf '%s' "$input" | "$HOME/Applications/Smolder.app/Contents/MacOS/Smolder" --statusline >/dev/null
 ```
 
-To remove the app, run `./uninstall.sh`. Add `--all` to delete your saved history too.
+### Not working?
+
+- **No energy bars:** they need a Claude subscription (API key use has no weekly limit to show) and Claude Code running in a terminal.
+- **Zero tokens:** Smolder looks in `~/.claude/projects`. If you moved that folder with `CLAUDE_CONFIG_DIR`, it can't find your logs yet.
 
 ## What it counts
 
