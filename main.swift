@@ -413,7 +413,8 @@ struct Card: View {
                 VStack(alignment: .leading, spacing: 0) {
                     text(short(g.today), 34, .heavy)
                     text("tokens burned today", 12, .bold)
-                    text("usual day \(short(g.usual))")
+                    text(g.usual > 0 && g.today > g.usual ? "\(short(g.today - g.usual)) over your usual day" : "usual day \(short(g.usual))")
+                        .help("Your usual day is the average of the 7 days before today.")
                 }
                 Spacer(minLength: 0)
                 HStack(alignment: .bottom, spacing: 4) {

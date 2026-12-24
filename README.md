@@ -109,6 +109,14 @@ Burn tokens. Level 10 takes 50M, level 20 takes 200M, and level 50 takes 1.25B.
 </details>
 
 <details>
+<summary><b>What is my usual day?</b></summary>
+<br>
+
+The average of the 7 days before today, so it only changes at midnight. Once you pass it, the card shows how far over you are.
+
+</details>
+
+<details>
 <summary><b>What breaks my streak?</b></summary>
 <br>
 
