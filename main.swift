@@ -256,33 +256,106 @@ let ink = Color(red: 0.10, green: 0.07, blue: 0.05)
 let ground = Color(red: 1.0, green: 0.79, blue: 0.18)
 let hot = Color(red: 0.80, green: 0.11, blue: 0.07)
 
-let sprite = [
-    ".......k.......", "......krk......", "......krrk.....", ".....krrrk.....", ".....krrrrk.k..",
-    "..k.krrorrkkrk.", ".krkkrroorrkrk.", ".krrrroooorrrk.", "krrrrooooorrrrk", "krrroooyooorrrk",
-    "krroooyyyooorrk", "krrookyyykoorrk", "krrookyyykoorrk", "krrooyyyyyoorrk", "krroyywkwyyorrk",
-    ".krooywwwyoork.", ".kkrooyyyoorkk.", "...kkkkkkkkk..."]
+// MARK: Characters
+
+/// One 24x24 pixel character per rank. b and g are the parts of the eyes that vanish in a blink
+/// (skin shows instead); 1 and 2 are sparkles that take turns; the top `sway` rows flicker.
+struct Character24 { var sway: Int, skin: Character, rows: [String] }
+let palette: [Character: Color] = ["1": "#ffde59", "2": "#ff801a", "k": "#1a120d", "R": "#b3200f", "r": "#e63319", "o": "#ff801a", "y": "#ffde59", "w": "#ffffff", "c": "#ff8f7a", "n": "#6b3a1c", "N": "#b06a33", "d": "#3d4450", "s": "#667080", "S": "#97a2b3", "v": "#4a2536", "V": "#7d4458", "p": "#7c3aed", "P": "#ff5fa8", "b": "#1a120d", "g": "#ffffff"].mapValues { (hex: String) in
+    let n = Int(hex.dropFirst(), radix: 16)!
+    return Color(red: Double(n >> 16) / 255, green: Double(n >> 8 & 255) / 255, blue: Double(n & 255) / 255)
+}
+let characters: [String: Character24] = [
+    "Spark": Character24(sway: 0, skin: "y", rows: [
+        "........................", "........................", "........................",
+        "........................", ".................1......", "........................",
+        "....1...................", "...........kk...........", "..........kook.....2....",
+        ".........kkookk.........", "........kooooook........", ".......koyyyyyyok.......",
+        "......kooyyyyyyook......", "....kkkoygbyygbyokkk....", "...kooooybbyybbyooook...",
+        "....kkkoykkyykkyokkk....", "......kooyykkyyook......", ".......koyyyyyyok.......",
+        "........kooooook........", ".........kkookk.........", ".....2....kook....1.....",
+        "...........kk...........", "........................", "........................"]),
+    "Match": Character24(sway: 7, skin: "y", rows: [
+        "..............k.........", ".............krk........", ".............krk........",
+        "............krrk........", "...........krrrk........", "..........krrorrk.......",
+        "..........krrorrk.......", ".........krroorrk.......", "........krroooorrk......",
+        ".......kryyyyyyrrk......", "......krrgbyygborrk.....", "......krybbyybbyrrk.....",
+        "......krykkyykkyork.....", "......kroyykkyyork......", "......kroyyyyyyork......",
+        ".......kroooooork.......", "........krrrrrrk........", ".........kNNNnk.........",
+        ".........kNNNnk.........", ".........kNNNnk.........", ".........knnnnk.........",
+        ".........kNNNnk.........", ".........kNNNnk.........", "..........kkkk.........."]),
+    "Campfire": Character24(sway: 9, skin: "y", rows: [
+        ".........k..............", "........krk.............", "........krk.............",
+        "........krrk............", ".......krrrrk...........", ".......krrrrrk..........",
+        ".......krrorrk..........", "......krrrorrrk....k....", "....k.krrooorrrk..krk...",
+        "...krkrrroooorrrk.krk...", "...krkrroooyyorrrkrrk...", "...krrrroooyyoorrkrrk...",
+        "...krrrgbyyyyyygbrrrk...", "...krrrbbyyyyyybbrrrk...", "..krrrokkykyykykkrrrrk..",
+        "..krrrcyyyykkyyyycrrrk..", "..krrroyyyyyyyyyyorrrk..", "..krrrooyyyyyyyyorrrrk..",
+        "..kkrrroyyyyyyyyorrrkk..", ".kyyNNNNNNNNNNNNNNNNyyk.", ".kooNNnnnnNNNnnnnnNNook.",
+        ".koonnnnnnnnnnnnnnnnook.", ".kyynnnnnnnnnnnnnnnnyyk.", "..kkkkkkkkkkkkkkkkkkkk.."]),
+    "Bonfire": Character24(sway: 10, skin: "y", rows: [
+        ".............krk........", ".............krk........", "............krrrk.......",
+        "...........krrrrk.......", "...........krrrrk....k..", "..k.......krrorrrk..kRk.",
+        ".kRk.....krrrorrrk..kRk.", ".kRk....krrrooorrrkkRRk.", ".kRRk..krrroooorrrkkRRk.",
+        ".kRRk.krrrrooooorrrrRRk.", ".kRRrkkrrrooyooorrrrRRk.", ".kRRrRrrroooyyooorrrRRk.",
+        ".kRRrrrroooyyyooorrrRRk.", "kRRRrrroooyyyyyooorrrRRk", "kRRrrrooyyyyyyyyoorrrrRk",
+        "kRRrrrogbyyyyyygboorrrRk", "kRRrroybbyyyyyybbyoorrRk", "kRRroyykkyyyyyykkyyorRRk",
+        "kRRrrycyyykwwkyyycyorRRk", "kRRrroyyyyykkyyyyyorrRRk", ".kRRroyyyyyyyyyyyyorRRk.",
+        ".kRRrroyyyyyyyyyyorrRk..", "..kkkkroyyyyyyyyorkkk...", "......kkkkkkkkkkkk......"]),
+    "Furnace": Character24(sway: 7, skin: "y", rows: [
+        "........krk.............", "........krk..kkkkkkk....", ".......krrk.kSSSSSSSk...",
+        "......krork.kSSSSSSSk...", "......krork..ksssddk....", ".....kroorrk.ksssddk....",
+        ".....krooork.ksssddk....", "...kkkroookkkksssddkk...", "..kSSSSSSSSSSSSSSSSSSk..",
+        "..kSSSSSSSSSSSSSSSSSSk..", "..kssssssssssssssssddk..", "..kswskrrrrrrrrrrkswdk..",
+        "..kssskyyyyyyyyyyksddk..", "..kssskygbyyyygbyksddk..", "..kssskybbyyyybbyksddk..",
+        "..kssskykkyyyykkyksddk..", "..kssskcyyykkyyycksddk..", "..kssskyyyyyyyyyyksddk..",
+        "..kswskooooooooookswdk..", "..kssskkkkkkkkkkkksddk..", "..kddddddddddddddddddk..",
+        "..kddddddddddddddddddk..", "...kddddkkkkkkkkddddk...", "....kkkk........kkkk...."]),
+    "Volcano": Character24(sway: 6, skin: "V", rows: [
+        "............krk.........", "............krk.........", ".....k.....krrk...k.....",
+        "....1rk...krorrk.krk....", ".....krk.krrorrkkrk.2...", ".....krrkrrooorkrrk.....",
+        ".....krrkroooorrrrk.....", ".....krryyyyyyyyrrk.....", "..2..krroooooooorrk.....",
+        "......kVroVrVorrvk...1..", "......kVroVVVoVrvk......", ".....kVVVrVVVrVvvvk.....",
+        ".....kVVVrVVVVVvvvk.....", "....kVVVVVVVVVVVvvvk....", "....kVVVVVVVVVVVvvvk....",
+        "...kVVVgbVVVVVVgbvvvk...", "...kVVVbbVVVVVVbbvvvk...", "..kVVVVkkVVVVVVkkvvvvk..",
+        "..kVVVcVVVkwwkVVVcvvvk..", "..kVVVVVVVVkkVVVVvvvvk..", ".kVVVVVVVVVVVVVVVvvvvvk.",
+        "kVVVVVVVVVVVVVVVVvvvvvvk", "VVVVVVVVVVVVVVVVVVvvvvvv", "kkkkkkkkkkkkkkkkkkkkkkkk"]),
+    "Sun": Character24(sway: 0, skin: "y", rows: [
+        "........................", "......k....k.....k......", ".....kok..krk..kkok.....",
+        ".....kook.krrkkoook.....", ".....koookkookooook.....", "......kooyyyyyoook......",
+        "....kkkyyyyyyyyyokkk....", "...krryyyyyyyyyyyorrk...", "...kroyyyyyyyyyyyyork...",
+        "....kkkkkkkkkkkkkkkkk...", ".kkkoykwwkkyykwwkkoookkk", "kooooykwkkkyykwkkkoooooo",
+        "oooooykkkkkyykkkkkoooook", "kkkooyyyyyyyyyyyyyookkk.", "...kkoycykyyyykycyok....",
+        "...kroyyyykkkkyyyoork...", "...krroyyyyyyyyyoorrk...", "....kkkoyyyyyyyookkk....",
+        "......kooooooooook......", ".....kooookookkoook.....", ".....koookkrrk.kook.....",
+        ".....kokk..krk..kok.....", "......k.....k....k......", "........................"]),
+    "Supernova": Character24(sway: 0, skin: "w", rows: [
+        "..........kppk..........", ".......2.kppppk.........", ".........kpPPpk.........",
+        "...1....kpPPPPpk....2...", ".....kkkkpPPPPpkkkk.....", "....kpppppyyyypppppk....",
+        "....kpPPPwwwwwyPPPpk....", "....kpPywwwwwwwyyPpk....", "...kkpPwwwwwwwwwyPpkk.1.",
+        ".kkpppywwwwwwwwwwypppkk.", "kppPPywwgbwwwwgbwyyPPppk", "ppPPPywwbbwwwwbbwyyPPPpp",
+        "ppPPPywwkkwwwwkkwyyPPPpp", "kppPPyycwwkwwkwwcyyPPppk", ".kkpppywwwwkkwwwyypppkk.",
+        ".1.kkpPywwwwwwwyyPpkk...", "....kpPyyywwwyyyyPpk....", "....kpPPPyyyyyyPPPpk....",
+        "....kpppppyyyypppppk....", ".....kkkkpPPPPpkkkk.....", "...2....kpPPPPpk....1...",
+        ".........kpPPpk.........", ".........kppppk.........", "..........kppk.........."]),
+]
 
 struct Flame: View {
-    var px: CGFloat, asleep: Bool, still: Bool
+    var rank: String, px: CGFloat, asleep: Bool, still: Bool
     var body: some View {
         TimelineView(.animation(minimumInterval: 0.28, paused: still)) { t in
-            let tick = still ? 1 : Int(t.date.timeIntervalSinceReferenceDate / 0.28)
+            let tick = still ? 0 : Int(t.date.timeIntervalSinceReferenceDate / 0.28)
             Canvas { c, size in
-                let x0 = (size.width - 15 * px) / 2, y0 = size.height - 18 * px
-                for (y, row) in sprite.enumerated() {
-                    // The tip sways; the face stays put.
-                    let sway = asleep || y > 6 ? 0 : [0, 1, 0, -1][(tick + y / 3) % 4]
+                guard let who = characters[rank] else { return }
+                let x0 = ((size.width - 24 * px) / 2).rounded(), y0 = size.height - 24 * px
+                let shut = asleep || (!still && tick % 14 == 0)
+                for (y, row) in who.rows.enumerated() {
+                    // The fire sways; the face stays put.
+                    let sway = asleep || y >= who.sway ? 0 : [0, 1, 0, -1][(tick + y / 3) % 4]
                     for (x, ch) in row.enumerated() where ch != "." {
-                        var k = ch
-                        if ch == "k", y == 11, x == 5 || x == 9, asleep || tick % 14 == 0 { k = "o" }
-                        let color: Color = switch k {
-                        case "k": ink
-                        case "r": Color(red: 0.90, green: 0.20, blue: 0.10)
-                        case "o": Color(red: 1.0, green: 0.50, blue: 0.10)
-                        case "y": Color(red: 1.0, green: 0.87, blue: 0.35)
-                        default: .white
-                        }
-                        c.fill(Path(CGRect(x: x0 + CGFloat(x + sway) * px, y: y0 + CGFloat(y) * px, width: px, height: px)), with: .color(color))
+                        if ch == "1" || ch == "2", asleep || (tick % 2 == 0) != (ch == "1") { continue }
+                        let k = shut && (ch == "b" || ch == "g") ? who.skin : ch
+                        c.fill(Path(CGRect(x: x0 + CGFloat(x + sway) * px, y: y0 + CGFloat(y) * px, width: px, height: px)), with: .color(palette[k] ?? ink))
                     }
                 }
             }
@@ -324,8 +397,8 @@ struct Card: View {
         let top = max(1, g.week.map(\.n).max() ?? 1)
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .bottom, spacing: 14) {
-                Flame(px: g.today == 0 ? 4 : heat < 0.5 ? 5 : heat < 1.25 ? 6 : 7, asleep: g.today == 0, still: still)
-                    .frame(width: 112, height: 126)
+                Flame(rank: g.rank, px: g.today == 0 || heat < 0.5 ? 3 : 4, asleep: g.today == 0, still: still)
+                    .frame(width: 112, height: 100)
                 VStack(alignment: .leading, spacing: 1) {
                     text("Level \(g.level)", 34, .heavy)
                     text(g.rank, 17, .bold)
@@ -524,10 +597,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDel
             return
         }
         if let i = a.firstIndex(of: "--snapshot"), a.count > i + 1 {
-            let g: Game
+            var g: Game
             if a.contains("--demo") { g = demo() } else {
                 var s = loadStore(); scan(&s); g = Game(s, readLimits())
             }
+            if let i = a.firstIndex(of: "--level"), a.count > i + 1, let l = Int(a[i + 1]) { g.level = l }
             let r = ImageRenderer(content: Card(g: g, loading: false, still: true)); r.scale = 2
             if let t = r.nsImage?.tiffRepresentation, let p = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) {
                 try? p.write(to: URL(fileURLWithPath: a[i + 1]))

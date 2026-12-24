@@ -18,7 +18,7 @@ Feed the flame, level up, and use the whole plan you pay for.
 
 <img src="docs/ranks.png" width="100%" alt="The eight ranks: Spark at level 1, Match 5, Campfire 10, Bonfire 15, Furnace 20, Volcano 30, Sun 40 and Supernova 50">
 
-- **Flame:** grows on heavy days and sleeps until your first tokens of the day.
+- **Eight characters:** your widget turns into a new one at every rank. It grows as your day heats up and sleeps until your first tokens.
 - **Streak:** days in a row you used Claude Code.
 - **Energy:** what is left of your week, your 5-hour limit and today's share.
 - **Today's target:** about how much more to burn today, so your plan is fully used by the refill and not before.
