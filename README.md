@@ -1,0 +1,51 @@
+# Smolder
+
+**Watch your Claude tokens burn.** A Mac widget that turns your Claude Code usage into a small game. Feed the flame, level up, and see if your weekly limit will last.
+
+<img src="docs/card.png" width="310" alt="The Smolder card: a pixel flame, the current level and streak, tokens burned today, a seven day chart, and energy bars for the weekly and 5-hour limits">
+
+*Example numbers.*
+
+- **Levels:** every token burned is XP. Ranks go from Spark to Supernova.
+- **Streak:** days in a row you used Claude Code.
+- **Flame:** grows on heavy days and sleeps until your first tokens of the day.
+- **Energy:** how much of your weekly and 5-hour plan limits is left, and whether you are on pace.
+
+It lives on your desktop and in your menu bar. Click the flame to open the card, right-click for options.
+
+## Install
+
+You need macOS 14 or later, Claude Code, and Apple's command line tools (`xcode-select --install`).
+
+```sh
+git clone https://github.com/DivvSaxena/smolder.git
+cd smolder
+./install.sh --energy
+```
+
+`--energy` connects the plan limit bars by setting Claude Code's status line. It backs up your settings first and never replaces a status line you already have. Leave it off if you only want token counts.
+
+**Already have a status line?** Add this near the top of your script, and use `$input` wherever it read stdin:
+
+```sh
+input=$(cat)
+printf '%s' "$input" | "$HOME/Applications/Smolder.app/Contents/MacOS/Smolder" --statusline >/dev/null
+```
+
+To remove the app, run `./uninstall.sh`. Add `--all` to delete your saved history too.
+
+## What it counts
+
+- **Burned:** what you send, what Claude writes, and context saved to cache.
+- **Re-read:** saved context Claude read again. It is usually far bigger, so it is shown on its own.
+- Only Claude Code on this Mac. Chats on claude.ai are not included.
+- Claude Code deletes old logs, so your first count goes back about 30 days. After that the widget keeps its own history.
+- Energy bars need a Claude subscription and update while Claude Code runs in a terminal.
+
+## Privacy
+
+It reads the logs in `~/.claude/projects` and makes no network requests. Only daily totals, message ids and file positions are saved, in `~/Library/Application Support/Smolder`. The app is one file, [main.swift](main.swift), so you can check.
+
+---
+
+Made by [Divv Saxena](https://x.com/divvsaxena). MIT license. Not affiliated with Anthropic.
