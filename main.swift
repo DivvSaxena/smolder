@@ -243,7 +243,7 @@ struct Game {
         usual = before.isEmpty ? 0 : before.reduce(0, +) / before.count
         var i = today > 0 ? 0 : -1
         while (days[dayKey(i)]?.fresh ?? 0) > 0 { streak += 1; i -= 1 }
-        let f = DateFormatter(); f.dateFormat = "EEEEE"
+        let f = DateFormatter(); f.dateFormat = "EEEEEE"
         week = (-6...0).map { (f.string(from: Calendar.current.date(byAdding: .day, value: $0, to: Date())!), days[dayKey($0)]?.fresh ?? 0) }
         if let first = days.filter({ $0.value.fresh > 0 }).keys.min(), let d = dayFormat.date(from: first) {
             f.dateFormat = "d MMM"; since = f.string(from: d)
@@ -418,12 +418,12 @@ struct Card: View {
                         .help("Your usual day is the average of the 7 days before today.")
                 }
                 Spacer(minLength: 0)
-                HStack(alignment: .bottom, spacing: 4) {
+                HStack(alignment: .bottom, spacing: 3) {
                     ForEach(Array(g.week.enumerated()), id: \.offset) { i, d in
                         VStack(spacing: 3) {
                             Rectangle().fill(i == 6 ? hot : ink).frame(width: 13, height: max(2, 50 * CGFloat(d.n) / CGFloat(top)))
-                            text(d.label, 10, .bold)
-                        }.help("\(short(d.n)) tokens")
+                            text(d.label, 10, i == 6 ? .heavy : .bold).foregroundStyle(i == 6 ? hot : ink).fixedSize().frame(width: 15)
+                        }.help(i == 6 ? "Today: \(short(d.n)) tokens" : "\(short(d.n)) tokens")
                     }
                 }
             }
