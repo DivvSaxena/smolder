@@ -159,7 +159,8 @@ func save(_ s: Store) {
     try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
     if let d = try? JSONEncoder().encode(s) { try? d.write(to: stateFile, options: .atomic) }
 }
-func scan(_ s: inout Store) {
+/// Returns true if there was anything new.
+@discardableResult func scan(_ s: inout Store) -> Bool {
     if (s.version ?? 1) < 2 { s.offsets = [:]; s.version = 2 }
     var jobs: [(String, UInt64, Int)] = [], alive = Set<String>()
     if let e = FileManager.default.enumerator(at: logsDir, includingPropertiesForKeys: [.fileSizeKey]) {
@@ -172,7 +173,7 @@ func scan(_ s: inout Store) {
         }
     }
     s.offsets = s.offsets.filter { alive.contains($0.key) }
-    if jobs.isEmpty { return }
+    if jobs.isEmpty { return false }
     jobs.sort { $0.2 > $1.2 }
     var results: [(String, [(String, Msg)], UInt64)] = []
     let lock = NSLock(), q = OperationQueue()
@@ -189,7 +190,7 @@ func scan(_ s: inout Store) {
         s.offsets[path] = end
     }
     s.fold()
-    save(s)
+    return true
 }
 
 // MARK: Plan limits (written by the status line)
@@ -474,7 +475,7 @@ final class Model: ObservableObject {
     @Published var game = Game([:], nil)
     @Published var loading = true
     private let q = DispatchQueue(label: "scan", qos: .utility)
-    private var store: Store?, busy = false
+    private var store: Store?, busy = false, unsaved = false, saved = Date.distantPast
     var changed: () -> Void = {}
 
     func refresh() {
@@ -482,8 +483,10 @@ final class Model: ObservableObject {
         busy = true
         q.async { [self] in
             var s = store ?? loadStore()
-            scan(&s)
+            if scan(&s) { unsaved = true }
             store = s
+            // The file is a few MB, so write it at most every 5 minutes. A crash only means re-reading a little.
+            if unsaved, Date().timeIntervalSince(saved) > 300 { save(s); saved = Date(); unsaved = false }
             let g = Game(s, readLimits())
             DispatchQueue.main.async { self.game = g; self.loading = false; self.busy = false; self.changed() }
         }
@@ -539,8 +542,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDel
             self.panel.invalidateShadow()
         }
         model.refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.model.refresh() }
-        timer?.tolerance = 10
+        timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.model.refresh() }
+        timer?.tolerance = 2
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(reload), name: NSWorkspace.didWakeNotification, object: nil)
     }
     func applyLevel() {
@@ -593,14 +596,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDel
         let a = CommandLine.arguments
         if a.contains("--statusline") { statusline(); return }
         if a.contains("--dump") {
-            var s = loadStore(); scan(&s)
+            var s = loadStore(); if scan(&s) { save(s) }
             for (d, t) in s.days.sorted(by: { $0.key < $1.key }) { print(d, t.fresh, t.reread) }
             return
         }
         if let i = a.firstIndex(of: "--snapshot"), a.count > i + 1 {
             var g: Game
             if a.contains("--demo") { g = demo() } else {
-                var s = loadStore(); scan(&s); g = Game(s, readLimits())
+                var s = loadStore(); if scan(&s) { save(s) }; g = Game(s, readLimits())
             }
             if let i = a.firstIndex(of: "--level"), a.count > i + 1, let l = Int(a[i + 1]) { g.level = l }
             let r = ImageRenderer(content: Card(g: g, loading: false, still: true)); r.scale = 2
