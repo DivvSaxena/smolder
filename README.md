@@ -10,6 +10,7 @@
 - **Streak:** days in a row you used Claude Code.
 - **Flame:** grows on heavy days and sleeps until your first tokens of the day.
 - **Energy:** how much of your weekly and 5-hour plan limits is left, and whether you are on pace.
+- **Room left:** about how many more tokens would max out your plan this week, and how many that is per day.
 
 It lives on your desktop and in your menu bar. Click the flame to open the card, right-click for options.
 
@@ -40,6 +41,7 @@ To remove the app, run `./uninstall.sh`. Add `--all` to delete your saved histor
 - **Re-read:** saved context Claude read again. It is usually far bigger, so it is shown on its own.
 - Only Claude Code on this Mac. Chats on claude.ai are not included.
 - Claude Code deletes old logs, so your first count goes back about 30 days. After that the widget keeps its own history.
+- Room left is an estimate: it uses what each 1% of your weekly limit has cost so far this week. It shows once you have used 3%. The 5-hour limit may stop you first.
 - Energy bars need a Claude subscription and update while Claude Code runs in a terminal.
 
 ## Privacy

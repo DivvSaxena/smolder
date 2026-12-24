@@ -29,20 +29,37 @@ func short(_ n: Int) -> String {
     return "\(n)"
 }
 
+/// For estimates: no decimals above 10.
+func about(_ n: Int) -> String {
+    for (size, unit) in [(1e9, "B"), (1e6, "M"), (1e3, "K")] where Double(n) >= 9.95 * size {
+        return "\(Int((Double(n) / size).rounded()))" + unit
+    }
+    return short(n)
+}
+
 // MARK: Token store
 
 /// `fresh` = input + output + cache writes. `reread` = cache reads.
-struct Msg: Codable { var day: String; var out: Int; var fresh: Int; var reread: Int }
+struct Msg: Codable { var day: String; var out: Int; var fresh: Int; var reread: Int; var t: Double? }
 struct Total: Codable { var fresh = 0; var reread = 0 }
+struct Room {
+    var left: Int, days: Double
+    var perDay: Int { days > 1 ? Int(Double(left) / days) : left }
+}
 struct Store: Codable {
     var offsets: [String: UInt64] = [:]
     var msgs: [String: Msg] = [:]       // recent, by message id: the logs repeat each message
     var folded: [String: Total] = [:]   // older days, kept after Claude Code deletes its logs
     var foldedBefore = ""
+    var version: Int?                   // 2 added message times; older stores are read again once
 
     mutating func add(_ id: String, _ m: Msg) {
         if m.day < foldedBefore { return }
-        if let old = msgs[id], (m.out, old.day) <= (old.out, m.day) { return }  // same reply across midnight: first day
+        if let old = msgs[id] {
+            if m.out < old.out { return }
+            // Same reply logged across midnight: keep the first day.
+            if m.out == old.out, old.t != nil, old.day <= m.day { return }
+        }
         msgs[id] = m
     }
     mutating func fold() {
@@ -53,6 +70,19 @@ struct Store: Codable {
             msgs[id] = nil
         }
         foldedBefore = max(foldedBefore, cut)
+    }
+    func burned(from a: Double, to b: Double) -> Int {
+        msgs.values.reduce(0) { n, m in m.t.map { $0 >= a && $0 < b } == true ? n + m.fresh : n }
+    }
+    /// Tokens left before the weekly limit, judged by what each 1% has cost this week.
+    func room(_ limits: Limits?) -> Room? {
+        guard let l = limits, let w = l.week else { return nil }
+        let now = Date().timeIntervalSince1970
+        guard w.resets > now, w.used >= 3 else { return nil }   // too early in the week to judge
+        let spent = burned(from: w.resets - 7 * 86400, to: l.at)
+        guard spent > 0 else { return nil }
+        let left = Double(spent) / w.used * max(0, 100 - w.used) - Double(burned(from: l.at, to: .infinity))
+        return Room(left: max(0, Int(left)), days: (w.resets - now) / 86400)
     }
     var days: [String: Total] {
         var d = folded
@@ -97,7 +127,7 @@ func readLog(_ path: String, from start: UInt64) -> ([(String, Msg)], UInt64) {
                         let out = n("output_tokens")
                         found.append((id, Msg(day: df.string(from: date), out: out,
                             fresh: n("input_tokens") + out + n("cache_creation_input_tokens"),
-                            reread: n("cache_read_input_tokens"))))
+                            reread: n("cache_read_input_tokens"), t: date.timeIntervalSince1970)))
                     }
                 }
             }
@@ -122,6 +152,7 @@ func save(_ s: Store) {
     if let d = try? JSONEncoder().encode(s) { try? d.write(to: stateFile, options: .atomic) }
 }
 func scan(_ s: inout Store) {
+    if (s.version ?? 1) < 2 { s.offsets = [:]; s.version = 2 }
     var jobs: [(String, UInt64, Int)] = [], alive = Set<String>()
     if let e = FileManager.default.enumerator(at: logsDir, includingPropertiesForKeys: [.fileSizeKey]) {
         for case let u as URL in e where u.pathExtension == "jsonl" {
@@ -188,12 +219,13 @@ func need(_ level: Int) -> Int { level <= 1 ? 0 : 500_000 * level * level }
 
 struct Game {
     var today = 0, usual = 0, total = 0, reread = 0, level = 1, streak = 0
-    var week: [(label: String, n: Int)] = [], since = "", limits: Limits?
+    var week: [(label: String, n: Int)] = [], since = "", limits: Limits?, room: Room?
     var rank: String { ranks.last { $0.0 <= level }!.1 }
     var progress: Double { Double(total - need(level)) / Double(need(level + 1) - need(level)) }
 
-    init(_ days: [String: Total], _ limits: Limits?) {
-        self.limits = limits
+    init(_ s: Store, _ limits: Limits?) { self.init(s.days, limits, s.room(limits)) }
+    init(_ days: [String: Total], _ limits: Limits?, _ room: Room? = nil) {
+        self.limits = limits; self.room = room
         today = days[dayKey(0)]?.fresh ?? 0
         total = days.values.reduce(0) { $0 + $1.fresh }
         reread = days.values.reduce(0) { $0 + $1.reread }
@@ -327,6 +359,15 @@ struct Card: View {
             if let l = g.limits {
                 if let w = l.week { energy("Weekly energy", w) }
                 if let f = l.five { energy("5-hour energy", f) }
+                if let r = g.room, r.left > 0 {
+                    HStack(spacing: 12) {
+                        text("~" + about(r.left), 30, .heavy).fixedSize()
+                        VStack(alignment: .leading, spacing: 0) {
+                            text("more to max out your plan", 12, .bold)
+                            text(r.days > 1 ? "~\(about(r.perDay)) a day until the refill" : "before the refill")
+                        }
+                    }.help("An estimate from what each 1% of your weekly limit has cost so far this week. Bigger models use it up faster.")
+                }
                 if let p = pace { text(p, 13, .bold) }
             } else {
                 text("Energy left shows up after your next Claude reply")
@@ -348,7 +389,8 @@ func demo() -> Game {
     var d: [String: Total] = [:]
     for (i, m) in n.enumerated() { d[dayKey(-i)] = Total(fresh: Int(m * 1e6), reread: Int(m * 55e6)) }
     let now = Date().timeIntervalSince1970
-    return Game(d, Limits(five: Limit(used: 35, resets: now + 2 * 3600), week: Limit(used: 42, resets: now + 4 * 86400), at: now))
+    return Game(d, Limits(five: Limit(used: 35, resets: now + 2 * 3600), week: Limit(used: 42, resets: now + 4 * 86400), at: now),
+                Room(left: 28_400_000, days: 4))
 }
 
 // MARK: App
@@ -367,7 +409,7 @@ final class Model: ObservableObject {
             var s = store ?? loadStore()
             scan(&s)
             store = s
-            let g = Game(s.days, readLimits())
+            let g = Game(s, readLimits())
             DispatchQueue.main.async { self.game = g; self.loading = false; self.busy = false; self.changed() }
         }
     }
@@ -410,7 +452,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDel
         panel.contentView?.menu = menu()
         host.view.layoutSubtreeIfNeeded(); panel.setContentSize(host.view.fittingSize)
         if !panel.setFrameUsingName("widget"), let s = NSScreen.main?.visibleFrame {
-            panel.setFrameTopLeftPoint(NSPoint(x: s.maxX - 310 - 24, y: s.maxY - 24))
+            panel.setFrameTopLeftPoint(NSPoint(x: s.maxX - 310 - 24, y: s.maxY - 64))
         }
         panel.setFrameAutosaveName("widget")
         applyLevel()
@@ -483,7 +525,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDel
         if let i = a.firstIndex(of: "--snapshot"), a.count > i + 1 {
             let g: Game
             if a.contains("--demo") { g = demo() } else {
-                var s = loadStore(); scan(&s); g = Game(s.days, readLimits())
+                var s = loadStore(); scan(&s); g = Game(s, readLimits())
             }
             let r = ImageRenderer(content: Card(g: g, loading: false, still: true)); r.scale = 2
             if let t = r.nsImage?.tiffRepresentation, let p = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) {
