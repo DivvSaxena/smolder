@@ -43,8 +43,8 @@ func about(_ n: Int) -> String {
 struct Msg: Codable { var day: String; var out: Int; var fresh: Int; var reread: Int; var t: Double? }
 struct Total: Codable { var fresh = 0; var reread = 0 }
 struct Room {
-    var left: Int, days: Double
-    var perDay: Int { days > 1 ? Int(Double(left) / days) : left }
+    var left: Int    // this week
+    var today: Int   // still to burn today to use the whole week evenly; below zero = over
 }
 struct Store: Codable {
     var offsets: [String: UInt64] = [:]
@@ -82,7 +82,11 @@ struct Store: Codable {
         let spent = burned(from: w.resets - 7 * 86400, to: l.at)
         guard spent > 0 else { return nil }
         let left = Double(spent) / w.used * max(0, 100 - w.used) - Double(burned(from: l.at, to: .infinity))
-        return Room(left: max(0, Int(left)), days: (w.resets - now) / 86400)
+        // Share what was left this morning evenly over the days until the refill.
+        let morning = max(Calendar.current.startOfDay(for: Date()).timeIntervalSince1970, w.resets - 7 * 86400)
+        let done = Double(burned(from: morning, to: .infinity))
+        let target = (max(0, left) + done) / max(1, (w.resets - morning) / 86400)
+        return Room(left: max(0, Int(left)), today: Int(target - done))
     }
     var days: [String: Total] {
         var d = folded
@@ -311,17 +315,6 @@ struct Card: View {
             Blocks(value: left / 100, color: left < 20 ? hot : ink)
         }
     }
-    var pace: String? {
-        guard let w = g.limits?.week else { return nil }
-        let now = Date().timeIntervalSince1970
-        if w.resets <= now { return "Weekly energy just refilled" }
-        let gone = 100 * (1 - (w.resets - now) / (7 * 86400))
-        if w.used >= 100 { return "Out of energy until the refill" }
-        if w.used > gone + 5 { return "Slow down: \(Int(w.used))% used, \(Int(gone))% of the week gone" }
-        if w.used < gone - 10 { return "Room to burn: \(Int(w.used))% used, \(Int(gone))% of the week gone" }
-        return "On pace to last the week"
-    }
-
     var body: some View {
         let heat = g.usual == 0 ? 1 : Double(g.today) / Double(g.usual)
         let top = max(1, g.week.map(\.n).max() ?? 1)
@@ -359,16 +352,18 @@ struct Card: View {
             if let l = g.limits {
                 if let w = l.week { energy("Weekly energy", w) }
                 if let f = l.five { energy("5-hour energy", f) }
-                if let r = g.room, r.left > 0 {
+                if let r = g.room {
+                    let over = r.today <= 0
                     HStack(spacing: 12) {
-                        text("~" + about(r.left), 30, .heavy).fixedSize()
+                        text(over ? "Done" : "~" + about(r.today), 34, .heavy).fixedSize()
                         VStack(alignment: .leading, spacing: 0) {
-                            text("more to max out your plan", 12, .bold)
-                            text(r.days > 1 ? "~\(about(r.perDay)) a day until the refill" : "before the refill")
+                            text(over ? "for today, save the rest" : "more to burn today", 13, .bold)
+                            text("~\(about(r.left)) left this week")
                         }
-                    }.help("An estimate from what each 1% of your weekly limit has cost so far this week. Bigger models use it up faster.")
+                    }.help("Burn this much each day and you use your whole weekly limit by the refill. It is an estimate from what each 1% has cost so far this week.")
+                } else if let w = g.limits?.week, w.used < 3 || w.resets <= Date().timeIntervalSince1970 {
+                    text("Fresh week. Today's target shows up soon.", 13, .bold)
                 }
-                if let p = pace { text(p, 13, .bold) }
             } else {
                 text("Energy left shows up after your next Claude reply")
             }
@@ -390,7 +385,7 @@ func demo() -> Game {
     for (i, m) in n.enumerated() { d[dayKey(-i)] = Total(fresh: Int(m * 1e6), reread: Int(m * 55e6)) }
     let now = Date().timeIntervalSince1970
     return Game(d, Limits(five: Limit(used: 35, resets: now + 2 * 3600), week: Limit(used: 42, resets: now + 4 * 86400), at: now),
-                Room(left: 28_400_000, days: 4))
+                Room(left: 28_400_000, today: 3_100_000))
 }
 
 // MARK: App
