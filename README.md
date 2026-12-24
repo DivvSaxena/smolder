@@ -82,6 +82,41 @@ printf '%s' "$input" | "$HOME/Applications/Smolder.app/Contents/MacOS/Smolder" -
 - Today's target is an estimate: it uses what each 1% of your weekly limit has cost so far this week. It shows once you have used 3%. The 5-hour limit may stop you first.
 - Energy bars need a Claude subscription and update while Claude Code runs in a terminal.
 
+## FAQ
+
+**Does my level reset every week?**
+No. Your level comes from every token you have burned, so it never goes down. Only the energy bars refill.
+
+**How do I level up?**
+Burn tokens. Level 10 takes 50M, level 20 takes 200M, and level 50 (Supernova) takes 1.25B. The ranks are Spark, Match (5), Campfire (10), Bonfire (15), Furnace (20), Volcano (30), Sun (40) and Supernova (50).
+
+**What breaks my streak?**
+A full day without using Claude Code. Your level stays.
+
+**Does Smolder use up my tokens?**
+No. It only reads files on your Mac and never calls Claude.
+
+**Do re-read tokens count as XP?**
+No. They are shown at the bottom of the card but don't level you up.
+
+**Will Claude stop me when today's energy is empty?**
+No. That bar is Smolder's own estimate. The weekly and 5-hour bars are Claude's real limits.
+
+**Does it work with Codex, Cursor or claude.ai?**
+Not yet. It only reads Claude Code.
+
+**Is there a Windows or Linux version?**
+No, Mac only.
+
+**I use two Macs. Do they share a level?**
+No, each Mac keeps its own.
+
+**How do I update?**
+Run `git pull` and then `./install.sh` in the smolder folder. Your level is kept.
+
+**How do I move or hide it?**
+Drag the card anywhere. Right-click it to keep it on top, hide it or quit.
+
 ## Privacy
 
 It reads the logs in `~/.claude/projects` and makes no network requests. Only daily totals, message ids and file positions are saved, in `~/Library/Application Support/Smolder`. The app is one file, [main.swift](main.swift), so you can check.
