@@ -45,6 +45,7 @@ struct Total: Codable { var fresh = 0; var reread = 0 }
 struct Room {
     var left: Int    // this week
     var today: Int   // still to burn today to use the whole week evenly; below zero = over
+    var energy: Limit   // how much of today's share is used
 }
 struct Store: Codable {
     var offsets: [String: UInt64] = [:]
@@ -86,7 +87,10 @@ struct Store: Codable {
         let morning = max(Calendar.current.startOfDay(for: Date()).timeIntervalSince1970, w.resets - 7 * 86400)
         let done = Double(burned(from: morning, to: .infinity))
         let target = (max(0, left) + done) / max(1, (w.resets - morning) / 86400)
-        return Room(left: max(0, Int(left)), today: Int(target - done))
+        let midnight = Calendar.current.startOfDay(for: Date())
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: midnight)!.timeIntervalSince1970
+        return Room(left: max(0, Int(left)), today: Int(target - done),
+                    energy: Limit(used: target > 0 ? min(100, 100 * done / target) : 100, resets: min(tomorrow, w.resets)))
     }
     var days: [String: Total] {
         var d = folded
@@ -353,6 +357,7 @@ struct Card: View {
                 if let w = l.week { energy("Weekly energy", w) }
                 if let f = l.five { energy("5-hour energy", f) }
                 if let r = g.room {
+                    energy("Today's energy", r.energy)
                     let over = r.today <= 0
                     HStack(spacing: 12) {
                         text(over ? "Done" : "~" + about(r.today), 34, .heavy).fixedSize()
@@ -385,7 +390,8 @@ func demo() -> Game {
     for (i, m) in n.enumerated() { d[dayKey(-i)] = Total(fresh: Int(m * 1e6), reread: Int(m * 55e6)) }
     let now = Date().timeIntervalSince1970
     return Game(d, Limits(five: Limit(used: 35, resets: now + 2 * 3600), week: Limit(used: 42, resets: now + 4 * 86400), at: now),
-                Room(left: 28_400_000, today: 3_100_000))
+                Room(left: 28_400_000, today: 3_100_000,
+                     energy: Limit(used: 62, resets: Calendar.current.startOfDay(for: Date()).timeIntervalSince1970 + 86400)))
 }
 
 // MARK: App

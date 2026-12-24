@@ -2,14 +2,14 @@
 
 **Watch your Claude tokens burn.** A Mac widget that turns your Claude Code usage into a small game. Feed the flame, level up, and see if your weekly limit will last.
 
-<img src="docs/card.png" width="310" alt="The Smolder card: a pixel flame, the current level and streak, tokens burned today, a seven day chart, and energy bars for the weekly and 5-hour limits">
+<img src="docs/card.png" width="310" alt="The Smolder card: a pixel flame, the current level and streak, tokens burned today, a seven day chart, and energy bars for the week, the 5-hour limit and today">
 
 *Example numbers.*
 
 - **Levels:** every token burned is XP. Ranks go from Spark to Supernova.
 - **Streak:** days in a row you used Claude Code.
 - **Flame:** grows on heavy days and sleeps until your first tokens of the day.
-- **Energy:** how much of your weekly and 5-hour plan limits is left.
+- **Energy:** how much is left of your weekly limit, your 5-hour limit, and today's share of the week.
 - **Today's target:** about how many more tokens to burn today so your weekly limit is fully used by the refill, and not before.
 
 It lives on your desktop and in your menu bar. Click the flame to open the card, right-click for options.
